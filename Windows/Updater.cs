@@ -6,13 +6,11 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Web.Script.Serialization;
 
-// Updates come from the public releases-only repo. manifest.json is signed (ECDSA P-256, SHA-256,
+// Updates come from this repo's own releases. manifest.json is signed (ECDSA P-256, SHA-256,
 // raw r||s) with a key kept off GitHub; the download must then match the manifest's size and SHA-256.
 static class Updater {
- public const string Version="0.7.0";
- public const string Repo="https://github.com/mehedee/agent-pulse-releases/";
- // The repo's address before it moved. Versions up to 0.7.0 only accept downloads from here, so manifests still use it.
- public const string OldRepo="https://github.com/mehedee-hasan/agent-pulse-releases/";
+ public const string Version="0.7.1";
+ public const string Repo="https://github.com/mehedee/agent-pulse/";
  const string Feed=Repo+"releases/latest/download/";
  static readonly byte[] PublicKey=Convert.FromBase64String("5F1pxirsDCVODIcDs0cqZFmGzkzlvE9kyXp9imWgPxggUuWHcDjQlI3xu52BnlJKfl5yNc7I/hiQII4q1UsXRQ==");
  public class Asset {public string url,sha256;public long size;}
@@ -44,7 +42,7 @@ static class Updater {
   }
  }
  public static bool Allowed(string url){
-  return url!=null&&(url.StartsWith(Repo+"releases/download/",StringComparison.Ordinal)||url.StartsWith(OldRepo+"releases/download/",StringComparison.Ordinal))&&url.EndsWith(".msi",StringComparison.OrdinalIgnoreCase);
+  return url!=null&&url.StartsWith(Repo+"releases/download/",StringComparison.Ordinal)&&url.EndsWith(".msi",StringComparison.OrdinalIgnoreCase);
  }
  public static string Download(Asset a){
   if(!Allowed(a.url))throw new InvalidDataException("Unexpected download location.");

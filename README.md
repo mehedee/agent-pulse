@@ -32,7 +32,7 @@ AgentPulse is a personal, unofficial project. It is not affiliated with OpenAI o
 You need [Codex CLI](https://developers.openai.com/codex/cli/), [Claude Code](https://code.claude.com/docs/en/overview), or both, installed and signed in with a subscription plan.
 
 - **Mac:** download the DMG from the [latest release](https://github.com/mehedee/agent-pulse/releases/latest).
-- **Windows:** 0.7.0 is not out for Windows yet. The 0.6.1 installer is in [AgentPulse releases](https://github.com/mehedee/agent-pulse-releases/releases/latest).
+- **Windows:** coming later. You can build it from source today (see below).
 
 ### macOS 13 or later, Apple silicon
 
@@ -48,7 +48,7 @@ For an Intel Mac, build from source (see below).
 2. The installer is not code-signed, so SmartScreen may warn. If you trust the download, choose **More info**, then **Run anyway**.
 3. Start AgentPulse from the Start menu.
 
-Each release page lists the files' SHA-256 checksums in `manifest.json`.
+Releases that support automatic updates list the files' SHA-256 checksums in `manifest.json`.
 
 ## Use
 
@@ -140,7 +140,7 @@ out/AgentPulse.app/Contents/MacOS/AgentPulse --snapshot out/shots   # renders ev
 
 Keep `AgentPulse.exe` and `PulseStatus.exe` in the same folder. Pull requests build and check both platforms in GitHub Actions.
 
-**Release**: `.\release.ps1 -Version x.y.z -Msi <file> -Dmg <file> -NotesFile docs\releases\x.y.z.md` signs the manifest with a private key kept outside the repository and publishes to the releases repository. `-DryRun` signs without publishing.
+**Release**: `.\release.ps1 -Version x.y.z -Dmg <file> [-Msi <file>] -NotesFile docs\releases\x.y.z.md` signs the manifest with a private key kept outside the repository and publishes to this repository's releases. `-DryRun` signs without publishing.
 
 ### Several accounts
 

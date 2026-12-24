@@ -2,7 +2,7 @@
 # Builds out/AgentPulse.app; `Mac/build.sh dmg` also packs out/AgentPulse-<version>.dmg.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=0.7.0
+version=0.7.1
 dst=out/AgentPulse.app/Contents
 mkdir -p "$dst/MacOS" "$dst/Resources"
 cat > "$dst/Info.plist" <<PLIST

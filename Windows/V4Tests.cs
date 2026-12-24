@@ -14,8 +14,8 @@ static class V4Tests {
    Checks.Check("Tampered manifest rejected",!Updater.Verify(data,sig,xy));
    Checks.Check("Truncated signature rejected",!Updater.Verify(data,new byte[10],xy));
   }
-  Checks.Check("Release downloads allowed from the current and previous address",Updater.Allowed(Updater.Repo+"releases/download/v1/A.msi")&&Updater.Allowed(Updater.OldRepo+"releases/download/v1/A.msi"));
-  Checks.Check("Other download addresses rejected",!Updater.Allowed(null)&&!Updater.Allowed(Updater.Repo+"releases/download/v1/A.zip")&&!Updater.Allowed("https://github.com/mehedee/agent-pulse-releases.evil.com/releases/download/v1/A.msi")&&!Updater.Allowed("https://evil.com/"+Updater.Repo+"releases/download/v1/A.msi"));
+  Checks.Check("Release downloads allowed",Updater.Allowed(Updater.Repo+"releases/download/v1/A.msi"));
+  Checks.Check("Other download addresses rejected",!Updater.Allowed(null)&&!Updater.Allowed(Updater.Repo+"releases/download/v1/A.zip")&&!Updater.Allowed("https://github.com/mehedee/agent-pulse.evil.com/releases/download/v1/A.msi")&&!Updater.Allowed("https://evil.com/"+Updater.Repo+"releases/download/v1/A.msi"));
   Checks.Check("Newer version detected",Updater.Newer("0.4.1","0.4.0")&&Updater.Newer("0.10.0","0.4.0"));
   Checks.Check("Downgrade and garbage ignored",!Updater.Newer("0.3.9","0.4.0")&&!Updater.Newer("0.4.0","0.4.0")&&!Updater.Newer("x","0.4.0"));
   Checks.Check("Message quoted as one argument",Warmup.Quote("say \"hi\" \\")=="\"say \\\"hi\\\" \\\\\"");

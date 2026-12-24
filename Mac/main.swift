@@ -395,13 +395,11 @@ enum Warmup {
     }
 }
 
-// Updates come from the public releases-only repo. manifest.json is signed (ECDSA P-256, SHA-256,
+// Updates come from this repo's own releases. manifest.json is signed (ECDSA P-256, SHA-256,
 // raw r||s) with a key kept off GitHub; the download must then match the manifest's size and SHA-256.
 enum Updater {
-    static let version="0.7.0"
-    static let repo="https://github.com/mehedee/agent-pulse-releases/"
-    // The repo's address before it moved. Versions up to 0.7.0 only accept downloads from here, so manifests still use it.
-    static let oldRepo="https://github.com/mehedee-hasan/agent-pulse-releases/"
+    static let version="0.7.1"
+    static let repo="https://github.com/mehedee/agent-pulse/"
     static let key=try! P256.Signing.PublicKey(rawRepresentation:Data(base64Encoded:"5F1pxirsDCVODIcDs0cqZFmGzkzlvE9kyXp9imWgPxggUuWHcDjQlI3xu52BnlJKfl5yNc7I/hiQII4q1UsXRQ==")!)
     struct Asset: Codable { var url:String; var sha256:String; var size:Int }
     struct Manifest: Codable { var version:String; var notes:String?; var published:String?; var win:Asset?; var mac:Asset? }
@@ -419,7 +417,7 @@ enum Updater {
         return x.lexicographicallyPrecedes(y)==false && x != y
     }
     static func allowed(_ url:String) -> Bool {
-        [repo,oldRepo].contains{url.hasPrefix($0+"releases/download/")} && url.hasSuffix(".dmg") && !url.contains("..") && !url.contains("?") && !url.contains("#") && URL(string:url) != nil
+        url.hasPrefix(repo+"releases/download/") && url.hasSuffix(".dmg") && !url.contains("..") && !url.contains("?") && !url.contains("#") && URL(string:url) != nil
     }
     // Returns the manifest when it is correctly signed and newer; nil when up to date.
     static func accept(_ data:Data,_ sig:Data,key:P256.Signing.PublicKey=key,current:String=version) throws -> Manifest? {
@@ -433,9 +431,10 @@ enum Updater {
         var req=URLRequest(url:url,timeoutInterval:30)
         req.setValue("AgentPulse/"+version,forHTTPHeaderField:"User-Agent")
         let done=DispatchSemaphore(value:0)
-        var result:Data?
-        URLSession.shared.dataTask(with:req){d,r,_ in if (r as? HTTPURLResponse)?.statusCode==200 {result=d}; done.signal()}.resume()
+        var result:Data?, status=0
+        URLSession.shared.dataTask(with:req){d,r,_ in status=(r as? HTTPURLResponse)?.statusCode ?? 0; if status==200 {result=d}; done.signal()}.resume()
         done.wait()
+        if status==404 {throw Failure("No signed update has been published yet.")}
         guard let result,result.count<=limit else {throw Failure("Could not reach the releases page.")}
         return result
     }
@@ -1098,12 +1097,10 @@ func selftest() -> Never {
     let big=Data(repeating:32,count:65537)
     check(outcome(big,sign(big))=="error","manifest over 64 KB rejected")
     check(Updater.allowed(Updater.repo+"releases/download/v0.4.1/AgentPulse-0.4.1.dmg"),"release URL allowed")
-    check(Updater.allowed(Updater.oldRepo+"releases/download/v0.7.1/AgentPulse-0.7.1.dmg"),"release URL from before the move allowed")
-    for bad in ["http://github.com/mehedee-hasan/agent-pulse-releases/releases/download/v1/A.dmg",
-                "https://github.com/mehedee-hasan/agent-pulse/releases/download/v1/A.dmg",
-                "https://github.com/mehedee-hasan/agent-pulse-releases.evil.com/releases/download/v1/A.dmg",
-                "https://github.com/mehedee/agent-pulse-releases.evil.com/releases/download/v1/A.dmg",
-                "https://github.com/mehedee/agent-pulse/releases/download/v1/A.dmg",
+    for bad in ["http://github.com/mehedee/agent-pulse/releases/download/v1/A.dmg",
+                "https://github.com/someone-else/agent-pulse/releases/download/v1/A.dmg",
+                "https://github.com/mehedee/agent-pulse.evil.com/releases/download/v1/A.dmg",
+                "https://github.com/mehedee/agent-pulse-releases/releases/download/v1/A.dmg",
                 Updater.repo+"releases/download/v1/A.zip",Updater.repo+"releases/download/../../x/A.dmg",
                 Updater.repo+"releases/download/v1/A.dmg?x=1","https://evil.com/"+Updater.repo+"releases/download/v1/A.dmg"] {
         check(!Updater.allowed(bad),"URL rejected: "+bad)
