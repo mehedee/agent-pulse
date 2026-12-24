@@ -398,9 +398,9 @@ enum Warmup {
 // Updates come from this repo's own releases. manifest.json is signed (ECDSA P-256, SHA-256,
 // raw r||s) with a key kept off GitHub; the download must then match the manifest's size and SHA-256.
 enum Updater {
-    static let version="0.7.1"
+    static let version="0.7.2"
     static let repo="https://github.com/mehedee/agent-pulse/"
-    static let key=try! P256.Signing.PublicKey(rawRepresentation:Data(base64Encoded:"5F1pxirsDCVODIcDs0cqZFmGzkzlvE9kyXp9imWgPxggUuWHcDjQlI3xu52BnlJKfl5yNc7I/hiQII4q1UsXRQ==")!)
+    static let key=try! P256.Signing.PublicKey(rawRepresentation:Data(base64Encoded:"zKEOeKC0RzKxXAjSeq3uxd641vxJrViRP6kgjroD1rFkglVQdoCGbLjD8bw7JwpLoYWg5+lOKSiYPGCtc/0+iQ==")!)
     struct Asset: Codable { var url:String; var sha256:String; var size:Int }
     struct Manifest: Codable { var version:String; var notes:String?; var published:String?; var win:Asset?; var mac:Asset? }
     struct Failure: LocalizedError { var errorDescription:String? ; init(_ s:String){errorDescription=s} }

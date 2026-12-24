@@ -140,7 +140,7 @@ out/AgentPulse.app/Contents/MacOS/AgentPulse --snapshot out/shots   # renders ev
 
 Keep `AgentPulse.exe` and `PulseStatus.exe` in the same folder. Pull requests build and check both platforms in GitHub Actions.
 
-**Release**: `.\release.ps1 -Version x.y.z -Dmg <file> [-Msi <file>] -NotesFile docs\releases\x.y.z.md` signs the manifest with a private key kept outside the repository and publishes to this repository's releases. `-DryRun` signs without publishing.
+**Release**: on a Mac, `bash Mac/release.sh` builds, signs and publishes the version set in `Mac/build.sh`; `--dry-run` stops before publishing. On Windows, `.\release.ps1 -Version x.y.z -Dmg <file> [-Msi <file>] -NotesFile docs\releases\x.y.z.md` signs the manifest with a private key kept outside the repository and publishes to this repository's releases. `-DryRun` signs without publishing.
 
 ### Several accounts
 

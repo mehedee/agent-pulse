@@ -15,8 +15,8 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using Forms=System.Windows.Forms;
 using Path=System.IO.Path;
-[assembly:System.Reflection.AssemblyVersion("0.7.1.0")]
-[assembly:System.Reflection.AssemblyFileVersion("0.7.1.0")]
+[assembly:System.Reflection.AssemblyVersion("0.7.2.0")]
+[assembly:System.Reflection.AssemblyFileVersion("0.7.2.0")]
 partial class Pulse : Window {
  [DllImport("user32.dll")] static extern IntPtr FindWindow(string cls,string name);
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();

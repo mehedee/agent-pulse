@@ -9,10 +9,10 @@ using System.Web.Script.Serialization;
 // Updates come from this repo's own releases. manifest.json is signed (ECDSA P-256, SHA-256,
 // raw r||s) with a key kept off GitHub; the download must then match the manifest's size and SHA-256.
 static class Updater {
- public const string Version="0.7.1";
+ public const string Version="0.7.2";
  public const string Repo="https://github.com/mehedee/agent-pulse/";
  const string Feed=Repo+"releases/latest/download/";
- static readonly byte[] PublicKey=Convert.FromBase64String("5F1pxirsDCVODIcDs0cqZFmGzkzlvE9kyXp9imWgPxggUuWHcDjQlI3xu52BnlJKfl5yNc7I/hiQII4q1UsXRQ==");
+ static readonly byte[] PublicKey=Convert.FromBase64String("zKEOeKC0RzKxXAjSeq3uxd641vxJrViRP6kgjroD1rFkglVQdoCGbLjD8bw7JwpLoYWg5+lOKSiYPGCtc/0+iQ==");
  public class Asset {public string url,sha256;public long size;}
  public class Manifest {public string version,notes,published;public Asset win,mac;}
  static WebClient Client(){

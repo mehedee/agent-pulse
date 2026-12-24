@@ -28,7 +28,7 @@ try{
  # IEEE P1363 = raw r||s, the format both apps verify.
  $sig=$ec.SignData($json,[Security.Cryptography.HashAlgorithmName]::SHA256,[Security.Cryptography.DSASignatureFormat]::IeeeP1363FixedFieldConcatenation)
  $pub=$ec.ExportParameters($false); $raw=[byte[]]($pub.Q.X+$pub.Q.Y)
- if([Convert]::ToBase64String($raw) -ne '5F1pxirsDCVODIcDs0cqZFmGzkzlvE9kyXp9imWgPxggUuWHcDjQlI3xu52BnlJKfl5yNc7I/hiQII4q1UsXRQ=='){throw 'Signing key does not match the public key built into the apps.'}
+ if([Convert]::ToBase64String($raw) -ne 'zKEOeKC0RzKxXAjSeq3uxd641vxJrViRP6kgjroD1rFkglVQdoCGbLjD8bw7JwpLoYWg5+lOKSiYPGCtc/0+iQ=='){throw 'Signing key does not match the public key built into the apps.'}
  if(-not $ec.VerifyData($json,$sig,[Security.Cryptography.HashAlgorithmName]::SHA256,[Security.Cryptography.DSASignatureFormat]::IeeeP1363FixedFieldConcatenation)){throw 'Signature self-check failed.'}
 }finally{$ec.Dispose()}
 Set-Content "$dir\manifest.json.sig" ([Convert]::ToBase64String($sig)) -NoNewline -Encoding ascii

@@ -1,8 +1,9 @@
 #!/bin/bash
 # Builds out/AgentPulse.app; `Mac/build.sh dmg` also packs out/AgentPulse-<version>.dmg.
+# Set SIGN_IDENTITY to a Developer ID to sign for release; without it the build is signed ad hoc for this Mac.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=0.7.1
+version=0.7.2
 dst=out/AgentPulse.app/Contents
 mkdir -p "$dst/MacOS" "$dst/Resources"
 cat > "$dst/Info.plist" <<PLIST
@@ -34,12 +35,15 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$icons" -o "$dst/Resources/AppIcon.icns"
 xcrun swiftc -target "$(uname -m)-apple-macos13.0" -swift-version 5 -O Mac/*.swift -o "$dst/MacOS/AgentPulse"
-codesign --force --sign - out/AgentPulse.app
+sign=(--force --sign "${SIGN_IDENTITY:--}")
+[[ -n "${SIGN_IDENTITY:-}" ]] && sign+=(--options runtime --timestamp)
+codesign "${sign[@]}" out/AgentPulse.app
 if [[ "${1:-}" == dmg ]]; then
   stage=out/dmg && rm -rf "$stage" && mkdir -p "$stage"
   ditto out/AgentPulse.app "$stage/AgentPulse.app"
   ln -s /Applications "$stage/Applications"
   rm -f "out/AgentPulse-$version.dmg"
   hdiutil create -volname AgentPulse -srcfolder "$stage" -ov -format UDZO "out/AgentPulse-$version.dmg" >/dev/null
+  [[ -n "${SIGN_IDENTITY:-}" ]] && codesign --force --timestamp --sign "$SIGN_IDENTITY" "out/AgentPulse-$version.dmg"
   echo "out/AgentPulse-$version.dmg"
 fi
