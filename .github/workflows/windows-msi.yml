@@ -1,0 +1,44 @@
+name: Build Windows MSI
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['Windows/**', 'installer/**', 'Assets/**', 'build.ps1', 'build-msi.ps1', '.github/workflows/windows-msi.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build, run the checks and pack the MSI
+        shell: pwsh
+        run: |
+          .\build-msi.ps1 -Wix "$env:WIX\bin"
+          Get-ChildItem out\*.msi | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" | Set-Content "$($_.FullName).sha256" }
+      - name: Render the bar, details and settings
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          New-Item -ItemType Directory out\shots | Out-Null
+          $app = Start-Process out\AgentPulse.exe -ArgumentList '--snapshot', "$pwd\out\shots" -Wait -PassThru
+          if ($app.ExitCode) {
+            Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='.NET Runtime'} -MaxEvents 1 | ForEach-Object Message
+            throw "Snapshot failed: $($app.ExitCode)"
+          }
+          if (-not (Test-Path out\shots\settings-updates-light.png)) { throw 'Snapshot incomplete' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: AgentPulse-windows-x64
+          path: |
+            out/AgentPulse-*.msi
+            out/AgentPulse-*.msi.sha256
+            out/shots/*.png
+          if-no-files-found: error
+          retention-days: 7

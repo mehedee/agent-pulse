@@ -1,0 +1,45 @@
+name: Build macOS DMG
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['Mac/**', 'Assets/**', '.github/workflows/macos-dmg.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build and verify macOS disk image
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          test "$(uname -m)" = arm64
+          bash Mac/build.sh dmg
+          binary=out/AgentPulse.app/Contents/MacOS/AgentPulse
+          "$binary" --selftest
+          version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' out/AgentPulse.app/Contents/Info.plist)
+          dmg="out/AgentPulse-$version.dmg"
+          hdiutil verify "$dmg"
+          mount="$(mktemp -d)"
+          hdiutil attach "$dmg" -readonly -nobrowse -mountpoint "$mount"
+          trap 'hdiutil detach "$mount"' EXIT
+          codesign --verify --deep --strict "$mount/AgentPulse.app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$mount/AgentPulse.app/Contents/Info.plist")" = "$version"
+          cmp "$binary" "$mount/AgentPulse.app/Contents/MacOS/AgentPulse"
+          (cd out && shasum -a 256 "AgentPulse-$version.dmg" > "AgentPulse-$version.dmg.sha256")
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: AgentPulse-macOS-arm64
+          path: |
+            out/AgentPulse-*.dmg
+            out/AgentPulse-*.dmg.sha256
+          if-no-files-found: error
+          retention-days: 7

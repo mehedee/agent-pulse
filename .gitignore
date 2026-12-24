@@ -1,0 +1,8 @@
+.edge-report/
+report-view.png
+out/
+*.zip
+*.log
+stage/
+AgentPulse-Windows-x64/
+tools/wix/

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Per-user install (no admin prompt) so the signed-manifest updater can run msiexec silently. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="AgentPulse" Language="1033" Version="$(var.Version)" Manufacturer="Mehedee Hasan"
+           UpgradeCode="6C1E7F0A-3B8D-4E52-9A41-7D2F5B9C0E11">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" Platform="x64"
+             Description="AgentPulse usage monitor for Codex and Claude" />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer AgentPulse is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="pulse.ico" SourceFile="$(var.Assets)\pulse.ico" />
+    <Property Id="ARPPRODUCTICON" Value="pulse.ico" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ALLUSERS" Secure="yes" Value="2" />
+    <Property Id="MSIINSTALLPERUSER" Secure="yes" Value="1" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="ProgramsDir" Name="Programs">
+          <Directory Id="INSTALLDIR" Name="AgentPulse" />
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+    </Directory>
+
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="AppFiles" Guid="A7C3E2D1-5F64-4B8A-9C0D-2E1F3A4B5C61" Win64="yes">
+        <RegistryValue Root="HKCU" Key="Software\AgentPulse" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+        <File Id="AgentPulseExe" Source="$(var.Bin)\AgentPulse.exe" />
+        <File Id="PulseStatusExe" Source="$(var.Bin)\PulseStatus.exe" />
+        <File Id="LobeLicense" Source="$(var.Assets)\Lobe-LICENSE.txt" />
+        <File Id="ProviderLogoCatalog" Source="$(var.Assets)\provider-logos.html" />
+        <RemoveFolder Id="RemoveInstallDir" On="uninstall" />
+        <RemoveFolder Id="RemoveProgramsDir" Directory="ProgramsDir" On="uninstall" />
+      </Component>
+    </DirectoryRef>
+    <DirectoryRef Id="ProgramMenuFolder">
+      <Component Id="StartMenu" Guid="B8D4F3E2-6A75-4C9B-8D1E-3F2A4B5C6D72" Win64="yes">
+        <Shortcut Id="AppShortcut" Name="AgentPulse" Target="[INSTALLDIR]AgentPulse.exe" WorkingDirectory="INSTALLDIR" Icon="pulse.ico" />
+        <RegistryValue Root="HKCU" Key="Software\AgentPulse" Name="shortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="Main" Title="AgentPulse" Level="1">
+      <ComponentRef Id="AppFiles" />
+      <ComponentRef Id="StartMenu" />
+    </Feature>
+
+    <CustomAction Id="LaunchApp" Directory="INSTALLDIR" ExeCommand="&quot;[INSTALLDIR]AgentPulse.exe&quot;" Return="asyncNoWait" Impersonate="yes" />
+    <InstallExecuteSequence>
+      <Custom Action="LaunchApp" After="InstallFinalize">NOT Installed AND NOT REMOVE AND UILevel &gt;= 4</Custom>
+    </InstallExecuteSequence>
+  </Product>
+</Wix>
