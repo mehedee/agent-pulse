@@ -22,6 +22,7 @@ partial class Pulse : Window {
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h,out Box r);
  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int w,int height,uint flags);
+ [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int process);
  [StructLayout(LayoutKind.Sequential)] struct Box {public int x,y,right,bottom;}
  static string home=AppDomain.CurrentDomain.BaseDirectory,helper=Path.Combine(home,"PulseStatus.exe");
  static string prefs=Path.Combine(Usage.Root,"selection.txt");
@@ -211,6 +212,7 @@ partial class Pulse : Window {
   }
   m.Items.Add(Floating?"Place on taskbar":"Float on desktop",null,(s,e)=>ChangePlacement(Floating?"taskbar":"floating"));
   m.Items.Add(opt.widgetHidden?"Show bar":"Hide bar",null,(s,e)=>{opt.widgetHidden=!opt.widgetHidden;SavePlacementOptions();Place();});
+  if(!opt.widgetHidden)m.Items.Add("Bring bar back",null,(s,e)=>BringBack());
   if(Floating)m.Items.Add("Reset floating position",null,(s,e)=>{opt.floatingX=opt.floatingY=null;SavePlacementOptions();Place();});
   m.Items.Add("Refresh now",null,(s,e)=>{next=claudeNext=claudePoll=0;Tick();});
   m.Items.Add("Check for updates",null,(s,e)=>{OpenSettings(5);CheckUpdates(true);});
@@ -246,10 +248,15 @@ partial class Pulse : Window {
    prefs=Path.Combine(Usage.Root,"selection.txt");
    var snap=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};var p=new Pulse();p.tray.Visible=false;p.Snapshot(cli[2]);p.tray.Dispose();return;
   }
-  bool first;using(var mutex=new System.Threading.Mutex(true,"Local\\AgentPulse.Desktop",out first)){
-   if(!first)return;if(Environment.GetCommandLineArgs().Contains("--assess"))Assessment.Start();
+  bool first;using(var mutex=new System.Threading.Mutex(true,"Local\\AgentPulse.Desktop",out first))
+  using(var again=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,"Local\\AgentPulse.Again")){
+   // Opening AgentPulse while it runs brings the bar back and opens Settings in the running copy.
+   if(!first){AllowSetForegroundWindow(-1);again.Set();return;}
+   if(Environment.GetCommandLineArgs().Contains("--assess"))Assessment.Start();
    RenderOptions.ProcessRenderMode=RenderMode.SoftwareOnly;var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
-   var main=new Pulse();if(Environment.GetCommandLineArgs().Contains("--settings"))main.Dispatcher.BeginInvoke(new Action(()=>main.OpenSettings(2)));app.Run(main);
+   var main=new Pulse();
+   System.Threading.ThreadPool.RegisterWaitForSingleObject(again,(state,late)=>main.Dispatcher.BeginInvoke(new Action(()=>{main.BringBack();main.OpenSettings(2);})),null,-1,false);
+   if(Environment.GetCommandLineArgs().Contains("--settings"))main.Dispatcher.BeginInvoke(new Action(()=>main.OpenSettings(2)));app.Run(main);
   }
  }
 }

@@ -101,7 +101,7 @@ partial class Pulse {
   actions.Children.Add(ActionButton("Repair monitoring",Repair));
   actions.Children.Add(ActionButton("Preview alert",()=>SendUsageAlert(0,"Sample · five-hour allowance is low")));
   actions.Children.Add(ActionButton("Copy redacted summary",()=>{
-   var summary="AgentPulse "+Updater.Version+"\r\nPlacement: "+PlacementStatus;
+   var summary="AgentPulse "+Updater.Version+"\r\nPlacement: "+PlacementStatus+"\r\nPlacement history:\r\n"+placementLog;
    for(int j=0;j<2;j++){
     var sample=data[j];
     summary+="\r\n"+names[j]+": "+(!opt.Connected(j)?"Removed":paused[j]?"Paused":
@@ -155,7 +155,7 @@ partial class Pulse {
     lastCpu=current;cpuAt=now;
     monitorStatus=Connection();
    }
-   resources.Text="Claude status line · "+monitorStatus+"\nTaskbar · "+PlacementStatus+
+   resources.Text="Claude status line · "+monitorStatus+"\nTaskbar · "+PlacementStatus+"\nRecent placement\n"+placementLog+
     "\nApp · "+cpuText+" · "+(proc.WorkingSet64/1048576.0).ToString("F1")+" MiB"+
     (String.IsNullOrEmpty(alertWarning)?"":"\n"+alertWarning);
   }

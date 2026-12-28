@@ -174,6 +174,7 @@ partial class Pulse {
    var m=await Task.Run(()=>Updater.Check());
    opt.lastCheck=Usage.Now;try{opt.Save();}catch{}
    if(m==null){available=null;updateStatus="Up to date · checked "+LocalTime(opt.lastCheck);}
+   else if(m.win==null){available=null;updateStatus="Version "+m.version+" is not out for Windows yet · checked "+LocalTime(opt.lastCheck);}
    else if(manual||m.version!=opt.skipVersion){
     available=m;updateStatus="Version "+m.version+" is available";
     if(!manual)try{tray.ShowBalloonTip(6000,"AgentPulse "+m.version+" is available","Open Settings › Updates to install it.",Forms.ToolTipIcon.Info);}catch{}

@@ -31,14 +31,18 @@ static class Updater {
   return System.Version.TryParse(candidate,out a)&&System.Version.TryParse(current,out b)&&a>b;
  }
  // Returns the manifest when a newer, correctly signed release exists; null when up to date.
+ // win is null when that release is out for Mac only.
+ public static Manifest Accept(byte[] data,byte[] sig,byte[] key,string current){
+  if(data.Length>65536||!Verify(data,sig,key))throw new InvalidDataException("Update signature is not valid.");
+  var m=new JavaScriptSerializer().Deserialize<Manifest>(new UTF8Encoding(false,true).GetString(data));
+  if(m==null||String.IsNullOrEmpty(m.version))throw new InvalidDataException("Update manifest is incomplete.");
+  return Newer(m.version,current)?m:null;
+ }
  public static Manifest Check(){
   using(var c=Client()){
    byte[] data=c.DownloadData(Feed+"manifest.json");
    byte[] sig=Convert.FromBase64String(Encoding.ASCII.GetString(c.DownloadData(Feed+"manifest.json.sig")).Trim());
-   if(data.Length>65536||!Verify(data,sig,PublicKey))throw new InvalidDataException("Update signature is not valid.");
-   var m=new JavaScriptSerializer().Deserialize<Manifest>(new UTF8Encoding(false,true).GetString(data));
-   if(m==null||m.win==null||String.IsNullOrEmpty(m.version))throw new InvalidDataException("Update manifest is incomplete.");
-   return Newer(m.version,Version)?m:null;
+   return Accept(data,sig,PublicKey,Version);
   }
  }
  public static bool Allowed(string url){

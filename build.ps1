@@ -9,9 +9,9 @@ function Build-Program([string]$name,[string[]]$options){
  if($LASTEXITCODE){throw "Compilation failed for $name"}
 }
 Build-Program PulseStatus @('Windows\Bridge.cs')
-if(Test-Path Windows\Tests.cs){Build-Program Checks @('Windows\Tests.cs','Windows\Monitor.cs','Windows\State.cs','Windows\StateTests.cs','Windows\ProviderTests.cs','Windows\Updater.cs','Windows\V4Tests.cs','Windows\ClaudeTests.cs'); & ".\$OutputFolder\Checks.exe"; if($LASTEXITCODE){throw 'Checks failed'}}
+if(Test-Path Windows\Tests.cs){Build-Program Checks @('Windows\Tests.cs','Windows\Monitor.cs','Windows\State.cs','Windows\StateTests.cs','Windows\ProviderTests.cs','Windows\Updater.cs','Windows\V4Tests.cs','Windows\PlacementRules.cs','Windows\PlacementTests.cs','Windows\ClaudeTests.cs'); & ".\$OutputFolder\Checks.exe"; if($LASTEXITCODE){throw 'Checks failed'}}
 if(Test-Path Windows\App.cs){
- $ui=@("/lib:$fx\WPF",'/r:PresentationFramework.dll,PresentationCore.dll,WindowsBase.dll,UIAutomationClient.dll,UIAutomationTypes.dll,System.Xaml.dll,System.Windows.Forms.dll,System.Drawing.dll','/target:winexe','/win32icon:Assets\pulse.ico','/resource:Assets\codex.path,codex','/resource:Assets\claude.path,claude','Windows\App.cs','Windows\Monitor.cs','Windows\Settings.cs','Windows\SettingsLayout.cs','Windows\State.cs','Windows\Health.cs','Windows\Placement.cs','Windows\Floating.cs','Windows\Views.cs','Windows\WidgetView.cs','Windows\WidgetSettings.cs','Windows\AlertSettings.cs','Windows\Updater.cs')
+ $ui=@("/lib:$fx\WPF",'/r:PresentationFramework.dll,PresentationCore.dll,WindowsBase.dll,UIAutomationClient.dll,UIAutomationTypes.dll,System.Xaml.dll,System.Windows.Forms.dll,System.Drawing.dll','/target:winexe','/win32icon:Assets\pulse.ico','/resource:Assets\codex.path,codex','/resource:Assets\claude.path,claude','Windows\App.cs','Windows\Monitor.cs','Windows\Settings.cs','Windows\SettingsLayout.cs','Windows\State.cs','Windows\Health.cs','Windows\Placement.cs','Windows\PlacementRules.cs','Windows\Floating.cs','Windows\Views.cs','Windows\WidgetView.cs','Windows\WidgetSettings.cs','Windows\AlertSettings.cs','Windows\Updater.cs')
  Build-Program AgentPulse $ui
  Copy-Item -LiteralPath 'Assets\provider-logos.html' -Destination $OutputFolder
 }

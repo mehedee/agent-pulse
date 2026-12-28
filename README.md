@@ -32,7 +32,7 @@ AgentPulse is a personal, unofficial project. It is not affiliated with OpenAI o
 You need [Codex CLI](https://developers.openai.com/codex/cli/), [Claude Code](https://code.claude.com/docs/en/overview), or both, installed and signed in with a subscription plan.
 
 - **Mac:** download the DMG from the [latest release](https://github.com/mehedee/agent-pulse/releases/latest).
-- **Windows:** coming later. You can build it from source today (see below).
+- **Windows:** download the MSI from the [latest release](https://github.com/mehedee/agent-pulse/releases/latest).
 
 ### macOS 13 or later, Apple silicon
 
@@ -63,6 +63,7 @@ Releases that support automatic updates list the files' SHA-256 checksums in `ma
 - Hover over the bar for details, or click to pin them.
 - Right-click the bar, or click the notification icon, for the menu.
 - If the taskbar has no room, the bar hides and the notification icon stays.
+- Lost the bar? Open AgentPulse again from the Start menu, or choose **Bring bar back** from the notification icon.
 
 ### Settings
 
@@ -110,7 +111,7 @@ At a time you choose, AgentPulse can send one short message so your 5-hour windo
 | **No window** | No 5-hour window is running. It starts with your next message. |
 | Codex shows no reading | Run `codex` in a terminal and check that you are signed in with ChatGPT. |
 | No notifications | Settings > Alerts shows the permission on Mac. On Windows, check system notification settings and quiet hours. |
-| The bar is missing on Windows | The taskbar is full or an app is full screen. Try Settings > Appearance > Position > Floating. |
+| The bar is missing on Windows | Open AgentPulse again from the Start menu. If it stays hidden, the taskbar is full or an app is full screen: Settings > Diagnostics shows the reason, and Settings > Appearance > Position > Floating always has room. |
 
 For anything else, use Settings > Diagnostics > Copy redacted summary and include it in your report.
 
@@ -140,7 +141,7 @@ out/AgentPulse.app/Contents/MacOS/AgentPulse --snapshot out/shots   # renders ev
 
 Keep `AgentPulse.exe` and `PulseStatus.exe` in the same folder. Pull requests build and check both platforms in GitHub Actions.
 
-**Release**: on a Mac, `bash Mac/release.sh` builds, signs and publishes the version set in `Mac/build.sh`; `--dry-run` stops before publishing. On Windows, `.\release.ps1 -Version x.y.z -Dmg <file> [-Msi <file>] -NotesFile docs\releases\x.y.z.md` signs the manifest with a private key kept outside the repository and publishes to this repository's releases. `-DryRun` signs without publishing.
+**Release**: on a Mac, `bash Mac/release.sh` builds, signs and publishes the version set in `Mac/build.sh`; `--dry-run` stops before publishing. On Windows, `.\release.ps1 -Version x.y.z -Dmg <file> [-Msi <file>] -NotesFile docs\releases\x.y.z.md` signs the manifest with a private key kept outside the repository and publishes to this repository's releases. `-DryRun` signs without publishing. To add the Windows build to a version the Mac has already released, leave out `-Dmg` and `-NotesFile`.
 
 ### Several accounts
 
