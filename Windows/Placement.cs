@@ -13,6 +13,10 @@ partial class Pulse {
  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
  [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
  [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorData data);
+ [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hwnd,uint relation);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd,System.Text.StringBuilder name,int size);
+ delegate void WinEvent(IntPtr hook,uint what,IntPtr hwnd,int item,int child,uint thread,uint time);
+ [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint from,uint to,IntPtr module,WinEvent callback,uint process,uint thread,uint flags);
  [StructLayout(LayoutKind.Sequential)] struct MonitorData { public int size; public Box bounds, work; public uint flags; }
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int RegisterWindowMessage(string message);
 
@@ -96,20 +100,27 @@ partial class Pulse {
   IntPtr fg=GetForegroundWindow();Box f;
   var m=stamp.monitor;
   return fg!=IntPtr.Zero && fg!=stamp.taskbar && GetWindowRect(fg,out f) &&
-   f.x<=m.x && f.y<=m.y && f.right>=m.right && f.bottom>=m.bottom;
+   f.x<=m.x && f.y<=m.y && f.right>=m.right && f.bottom>=m.bottom && !PlacementRules.ShellSurface(ClassOf(fg));
  }
- static Rect ParseGap(string line,LayoutStamp stamp){
-  if(String.IsNullOrEmpty(line))return Rect.Empty;
-  var parts=line.Split(',');
-  if(parts.Length!=6)return Rect.Empty;
-  int[] values=new int[6];
-  for(int i=0;i<6;i++)if(!Int32.TryParse(parts[i],NumberStyles.Integer,CultureInfo.InvariantCulture,out values[i]))return Rect.Empty;
+ static string ClassOf(IntPtr hwnd){
+  var name=new System.Text.StringBuilder(256);
+  return GetClassName(hwnd,name,name.Capacity)>0?name.ToString():"";
+ }
+ // The taskbar is topmost too, so Explorer can raise it over the bar. The bar then still counts as visible.
+ static bool Behind(IntPtr hwnd,IntPtr taskbar){
+  int steps=0;
+  for(var h=GetWindow(hwnd,3);h!=IntPtr.Zero&&steps++<4096;h=GetWindow(h,3))if(h==taskbar)return true;
+  return false;
+ }
+ void KeepInFront(IntPtr hwnd,IntPtr taskbar){
+  if(IsVisible&&Behind(hwnd,taskbar)&&SetWindowPos(hwnd,new IntPtr(-1),0,0,0,0,0x13))placementLog.Add(DateTime.Now,"Moved back in front of the taskbar");
+ }
+ // Same taskbar, same place. The task list and the notification area may differ.
+ static bool SameBar(LayoutStamp a,LayoutStamp b){return a.taskbar==b.taskbar&&a.bar.Equals(b.bar)&&a.monitor.Equals(b.monitor);}
+ static Rect Free(LayoutStamp stamp,int left,int right){
   var b=stamp.bar;
-  if(values[0]!=b.x || values[1]!=b.y || values[2]!=b.right-b.x || values[3]!=b.bottom-b.y)return Rect.Empty;
-  var left=Math.Max(values[4],stamp.tasks.right>b.x && stamp.tasks.right<=b.right?stamp.tasks.right:b.x);
-  var right=Math.Min(values[5],stamp.tray.x>b.x && stamp.tray.x<b.right?stamp.tray.x:b.right);
-  if(left<=b.x || right>=b.right || left>=right)return Rect.Empty;
-  return new Rect(left,b.y,right-left,b.bottom-b.y);
+  PlacementRules.Clamp(ref left,ref right,b.x,b.right,stamp.tasks.right,stamp.tray.x);
+  return left<right?new Rect(left,b.y,right-left,b.bottom-b.y):Rect.Empty;
  }
 
  readonly Stopwatch layoutClock=Stopwatch.StartNew();
@@ -117,19 +128,36 @@ partial class Pulse {
  Rect cachedGap=Rect.Empty;
  long probeDue;
  int shellCreated;
+ int probeFailures;
  bool attached,wasCovered,pendingLayout;
- string PlacementStatus="Checking taskbar";
+ WinEvent foregroundChanged; // Kept in a field so the callback is not collected while Windows holds it.
+ readonly PlacementLog placementLog=new PlacementLog();
+ string placementStatus="Checking taskbar";
+ string PlacementStatus {
+  get{return placementStatus;}
+  set{if(value!=placementStatus){placementStatus=value;placementLog.Add(DateTime.Now,value);}}
+ }
  IntPtr LayoutMessage(IntPtr hwnd,int msg,IntPtr w,IntPtr l,ref bool handled){
   // WM_DISPLAYCHANGE, WM_DPICHANGED, WM_SETTINGCHANGE, resume, Explorer restart.
   if(msg==0x7e || msg==0x2e0 || msg==0x1a || (msg==0x218 && w.ToInt64()==18) || (shellCreated!=0 && msg==shellCreated)){
+   // The bar keeps its place while this is checked. Place() drops the position itself if the taskbar moved.
    probeDue=0;
-   cachedGap=Rect.Empty;
-   if(!pendingLayout){
-    pendingLayout=true;
-    Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(()=>{pendingLayout=false;Place();}));
-   }
+   PlaceSoon();
   }
   return IntPtr.Zero;
+ }
+ void PlaceSoon(){
+  if(pendingLayout)return;
+  pendingLayout=true;
+  Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(()=>{pendingLayout=false;Place();}));
+ }
+ // For the menu and for opening AgentPulse again: forget what is known and place the bar from scratch.
+ void BringBack(){
+  if(opt.widgetHidden){opt.widgetHidden=false;SavePlacementOptions();}
+  cachedGap=Rect.Empty;probeDue=0;probeFailures=0;
+  if(IsVisible){Dismiss();Hide();}
+  placementLog.Add(DateTime.Now,"Bring back requested");
+  Place();
  }
  void HideStrip(string reason){
   PlacementStatus=reason;
@@ -146,21 +174,30 @@ partial class Pulse {
     attached=true;
     shellCreated=RegisterWindowMessage("TaskbarCreated");
     source.AddHook(LayoutMessage);
+    // EVENT_SYSTEM_FOREGROUND, outside this process: using the taskbar or leaving a full-screen app is handled at once.
+    foregroundChanged=(hook,what,h,item,child,thread,time)=>{if(!Floating)PlaceSoon();};
+    SetWinEventHook(3,3,IntPtr.Zero,foregroundChanged,0,0,2);
    }
    if(Floating){PlaceFloating(hwnd);return;}
    LayoutStamp stamp;
    if(!CurrentLayout(out stamp)){
-    cachedGap=Rect.Empty;probeDue=0;
+    probeDue=0;
     HideStrip("Tray fallback · taskbar hidden or unavailable");return;
    }
    if(Covered(stamp)){
     wasCovered=true;
     HideStrip("Hidden · full screen");return;
    }
-   if(wasCovered || !stamp.Equals(cachedStamp)){
-    cachedGap=Rect.Empty;probeDue=0;wasCovered=false;cachedStamp=stamp;
+   if(!SameBar(stamp,cachedStamp)){
+    cachedGap=Rect.Empty;probeFailures=0;
     HideStrip("Checking taskbar layout");
    }
+   if(wasCovered || !stamp.Equals(cachedStamp)){
+    // Only the task list or the notification area changed: keep the bar, clear of both, until the new reading arrives.
+    if(!cachedGap.IsEmpty)cachedGap=Free(stamp,(int)cachedGap.Left,(int)cachedGap.Right);
+    probeDue=0;wasCovered=false;cachedStamp=stamp;
+   }
+   KeepInFront(hwnd,stamp.taskbar);
    if(placing)return;
    if(layoutClock.ElapsedMilliseconds>=probeDue){
     placing=true;
@@ -169,12 +206,17 @@ partial class Pulse {
     finally{placing=false;}
     if(Dispatcher.HasShutdownStarted || Application.Current==null || Floating)return;
     LayoutStamp current;
-    if(!CurrentLayout(out current) || !current.Equals(stamp) || Covered(current)){
-     cachedGap=Rect.Empty;probeDue=0;HideStrip("Taskbar changed · retrying");return;
+    if(opt.widgetHidden || !CurrentLayout(out current) || !current.Equals(stamp) || Covered(current)){
+     // This reading is out of date. The next pass compares the new layout and decides whether to hide.
+     probeDue=0;return;
     }
-    cachedGap=ParseGap(line,current);
+    int left,right;var b=current.bar;
+    bool read=PlacementRules.ReadGap(line,b.x,b.y,b.right-b.x,b.bottom-b.y,out left,out right);
+    probeFailures=read?0:probeFailures+1;
+    if(read)cachedGap=Free(current,left,right);
+    else if(!PlacementRules.KeepLastGap(!cachedGap.IsEmpty,probeFailures))cachedGap=Rect.Empty;
     // Defensive refresh for shell layouts without native proxy windows.
-    probeDue=layoutClock.ElapsedMilliseconds+(cachedGap.IsEmpty?2400:stamp.tasks.right==0?5000:45000);
+    probeDue=layoutClock.ElapsedMilliseconds+(!read||cachedGap.IsEmpty?2400:stamp.tasks.right==0?5000:45000);
    }
    var gap=cachedGap;
    var target=source.CompositionTarget;
@@ -191,7 +233,7 @@ partial class Pulse {
    SetUsageLayout(want,column,shellHeight);
    int width=(int)Math.Ceiling(ActualWidth*scale.M11),height=(int)Math.Ceiling(ActualHeight*scale.M22);
    if(width<1 || height<1 || gap.IsEmpty || gap.Width<width+12 || gap.Height<height){
-    probeDue=Math.Min(probeDue,layoutClock.ElapsedMilliseconds+2400);HideStrip("Tray fallback · no verified space");return;
+    probeDue=Math.Min(probeDue,layoutClock.ElapsedMilliseconds+2400);HideStrip(probeFailures>0?"Tray fallback · taskbar could not be read":"Tray fallback · no free space");return;
    }
    int x=(int)gap.Right-width-6,y=(int)gap.Top+((int)gap.Height-height)/2;
    Box old;

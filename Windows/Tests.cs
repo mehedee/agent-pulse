@@ -84,7 +84,7 @@ class Checks {
    Check("Stale tasks cannot run changed schedules",!Warmup.MatchesRegistration(registration,3,null)&&
     !Warmup.MatchesRegistration(registration,2,registration.registration)&&Warmup.MatchesRegistration(registration,3,registration.registration));
    Check("Legacy scheduled jobs remain compatible",Warmup.MatchesRegistration(new Schedule(),0,null));
-   ProviderTests.Run();StateTests.Run();V4Tests.Run();ClaudeTests.Run();
+   ProviderTests.Run();StateTests.Run();V4Tests.Run();ClaudeTests.Run();PlacementTests.Run();
   }finally{Directory.Delete(Usage.Root,true);}
   Console.WriteLine(total+" checks passed");
  }
