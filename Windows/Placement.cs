@@ -113,7 +113,10 @@ partial class Pulse {
   return false;
  }
  void KeepInFront(IntPtr hwnd,IntPtr taskbar){
-  if(IsVisible&&Behind(hwnd,taskbar)&&SetWindowPos(hwnd,new IntPtr(-1),0,0,0,0,0x13))placementLog.Add(DateTime.Now,"Moved back in front of the taskbar");
+  if(!IsVisible||!Behind(hwnd,taskbar))return;
+  // Windows can report success without moving the window, so look again before saying so.
+  SetWindowPos(hwnd,new IntPtr(-1),0,0,0,0,0x13);
+  placementLog.Add(DateTime.Now,Behind(hwnd,taskbar)?"Still behind the taskbar · retrying":"Moved back in front of the taskbar");
  }
  // Same taskbar, same place. The task list and the notification area may differ.
  static bool SameBar(LayoutStamp a,LayoutStamp b){return a.taskbar==b.taskbar&&a.bar.Equals(b.bar)&&a.monitor.Equals(b.monitor);}
@@ -194,8 +197,11 @@ partial class Pulse {
    }
    if(wasCovered || !stamp.Equals(cachedStamp)){
     // Only the task list or the notification area changed: keep the bar, clear of both, until the new reading arrives.
-    if(!cachedGap.IsEmpty)cachedGap=Free(stamp,(int)cachedGap.Left,(int)cachedGap.Right);
     probeDue=0;wasCovered=false;cachedStamp=stamp;
+    if(!cachedGap.IsEmpty){
+     cachedGap=Free(stamp,(int)cachedGap.Left,(int)cachedGap.Right);
+     ApplyGap(hwnd,source);
+    }
    }
    KeepInFront(hwnd,stamp.taskbar);
    if(placing)return;
@@ -218,31 +224,36 @@ partial class Pulse {
     // Defensive refresh for shell layouts without native proxy windows.
     probeDue=layoutClock.ElapsedMilliseconds+(!read||cachedGap.IsEmpty?2400:stamp.tasks.right==0?5000:45000);
    }
-   var gap=cachedGap;
-   var target=source.CompositionTarget;
-   if(target==null)return;
-   var scale=target.TransformToDevice;
-   // Auto picks the medium strip when the free taskbar gap fits it; otherwise compact.
-   double available=gap.IsEmpty?0:(gap.Width-12)/scale.M11;
-   bool want=opt.strip=="medium"||(opt.strip!="compact"&&available>=310);
-   // Auto offers each provider up to 180 px of a free gap; the tile then takes only what its text needs.
-   double column=opt.strip=="custom" ? Math.Max(98,(Math.Min(opt.taskbarWidth,available)-86)/2) :
-    opt.strip=="auto" ? Math.Max(98,Math.Min(180,Math.Floor((available-86)/2))) : 98;
-   double shellHeight=gap.IsEmpty?0:gap.Height/scale.M22;
-   if(opt.widget.Rows(shellHeight,WidgetLineHeight)==0){HideStrip("Tray fallback · taskbar slot is too short");return;}
-   SetUsageLayout(want,column,shellHeight);
-   int width=(int)Math.Ceiling(ActualWidth*scale.M11),height=(int)Math.Ceiling(ActualHeight*scale.M22);
-   if(width<1 || height<1 || gap.IsEmpty || gap.Width<width+12 || gap.Height<height){
-    probeDue=Math.Min(probeDue,layoutClock.ElapsedMilliseconds+2400);HideStrip(probeFailures>0?"Tray fallback · taskbar could not be read":"Tray fallback · no free space");return;
-   }
-   int x=(int)gap.Right-width-6,y=(int)gap.Top+((int)gap.Height-height)/2;
-   Box old;
-   if(!IsVisible || !GetWindowRect(hwnd,out old) || old.x!=x || old.y!=y || old.right!=x+width || old.bottom!=y+height){
-    if(!SetWindowPos(hwnd,new IntPtr(-1),x,y,width,height,0x10)){HideStrip("Tray fallback · placement failed");return;}
-    if(!IsVisible)Show();
-   }
-   PlacementStatus="Taskbar · active";
+   ApplyGap(hwnd,source);
   }catch(Exception){probeDue=0;HideStrip("Tray fallback · retrying");}
+ }
+
+ // Sizes the bar for the known free space and moves it there, or hides it if it does not fit.
+ void ApplyGap(IntPtr hwnd,HwndSource source){
+  var gap=cachedGap;
+  var target=source.CompositionTarget;
+  if(target==null)return;
+  var scale=target.TransformToDevice;
+  // Auto picks the medium strip when the free taskbar gap fits it; otherwise compact.
+  double available=gap.IsEmpty?0:(gap.Width-12)/scale.M11;
+  bool want=opt.strip=="medium"||(opt.strip!="compact"&&available>=310);
+  // Auto offers each provider up to 180 px of a free gap; the tile then takes only what its text needs.
+  double column=opt.strip=="custom" ? Math.Max(98,(Math.Min(opt.taskbarWidth,available)-86)/2) :
+   opt.strip=="auto" ? Math.Max(98,Math.Min(180,Math.Floor((available-86)/2))) : 98;
+  double shellHeight=gap.IsEmpty?0:gap.Height/scale.M22;
+  if(opt.widget.Rows(shellHeight,WidgetLineHeight)==0){HideStrip("Tray fallback · taskbar slot is too short");return;}
+  SetUsageLayout(want,column,shellHeight);
+  int width=(int)Math.Ceiling(ActualWidth*scale.M11),height=(int)Math.Ceiling(ActualHeight*scale.M22);
+  if(width<1 || height<1 || gap.IsEmpty || gap.Width<width+12 || gap.Height<height){
+   probeDue=Math.Min(probeDue,layoutClock.ElapsedMilliseconds+2400);HideStrip(probeFailures>0?"Tray fallback · taskbar could not be read":"Tray fallback · no free space");return;
+  }
+  int x=(int)gap.Right-width-6,y=(int)gap.Top+((int)gap.Height-height)/2;
+  Box old;
+  if(!IsVisible || !GetWindowRect(hwnd,out old) || old.x!=x || old.y!=y || old.right!=x+width || old.bottom!=y+height){
+   if(!SetWindowPos(hwnd,new IntPtr(-1),x,y,width,height,0x10)){HideStrip("Tray fallback · placement failed");return;}
+   if(!IsVisible)Show();
+  }
+  PlacementStatus="Taskbar · active";
  }
 }
 
